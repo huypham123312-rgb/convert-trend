@@ -1,0 +1,39 @@
+# Quyền riêng tư và những gì app làm trên máy bạn
+
+Convert Trend **không thu thập dữ liệu, không có tài khoản, không gửi tệp hay thông tin nào ra mạng.** Dưới đây là từng thứ app chạm vào, kèm chỗ trong mã nguồn để bạn tự kiểm tra.
+
+## Theo dõi phím Shift và chuột
+
+- **Để làm gì:** nhận ra lúc bạn giữ Shift trong khi kéo tệp, để hiện vòng tròn định dạng.
+- **Cách làm:** hook bàn phím và chuột cấp thấp của Windows (`SetWindowsHookExW`, `WH_KEYBOARD_LL`, `WH_MOUSE_LL`).
+- **Chỉ xét:** phím Shift, phím Esc, nút chuột trái/phải. Vị trí chuột chỉ được đọc khi đang kéo với Shift.
+- **Không:** ghi lại phím bạn gõ, lưu ra tệp, hay gửi đi đâu. Các phím khác đi thẳng qua, app không đọc.
+- **Code:** [`crates/app/src/drag_detector.rs`](crates/app/src/drag_detector.rs) — hàm `keyboard_hook`, `mouse_hook`.
+
+## Tệp của bạn
+
+- App chỉ đọc tệp bạn kéo vào vòng tròn.
+- Tệp mới ghi cạnh tệp gốc (hoặc vào thư mục bạn chọn trong Cài đặt). **Tệp gốc không bị sửa, ghi đè hay xoá.**
+- Đổi định dạng diễn ra hoàn toàn trên máy. Với video/âm thanh/tài liệu, app gọi FFmpeg hoặc LibreOffice **đã có sẵn trên máy bạn**. Các tiến trình đó chạy trong một Job object của Windows, nên app chỉ tắt đúng tiến trình nó đã mở ([`external.rs`](crates/core/src/converters/external.rs)).
+- **Code:** [`crates/core/src/`](crates/core/src/) (bộ chuyển đổi), [`crates/core/src/path_utils.rs`](crates/core/src/path_utils.rs) (chọn tên tệp ra, không ghi đè).
+
+## Mạng
+
+- Phần Rust của app không có thư viện mạng nào (xem [`Cargo.toml`](Cargo.toml)).
+- Cửa sổ giao diện bị chặn mọi kết nối ra ngoài bằng chính sách CSP ở [`crates/app/tauri.conf.json`](crates/app/tauri.conf.json) (`connect-src` chỉ cho phép nội bộ).
+- Kiểm tra bản mới **chưa hoạt động** ở bản hiện tại. Khi bật, nó chỉ hỏi trang Releases của repo này trên GitHub và không gửi thông tin gì về bạn.
+- Các nút GitHub / Website trong Cài đặt chỉ mở trình duyệt khi bạn bấm.
+
+## Lưu trên máy
+
+- Cài đặt (ngôn ngữ, giao diện, tuỳ chọn chuyển đổi): trong thư mục dữ liệu của app, `%LOCALAPPDATA%\com.converttrend.app`.
+- Nếu bật **Khởi động cùng Windows**: app thêm một mục vào `HKEY_CURRENT_USER\...\Run`. Tắt tuỳ chọn là mục đó bị gỡ.
+- App không ghi nhật ký ra tệp.
+
+## Gỡ app
+
+Gỡ qua Cài đặt Windows như mọi app khác. Muốn xoá sạch cài đặt: xoá thư mục `%LOCALAPPDATA%\com.converttrend.app`.
+
+## Thấy điều gì không khớp?
+
+Mở [Issue](../../issues) trên repo này. Nếu code làm khác những gì ghi ở đây thì đó là lỗi, và tài liệu hoặc code sẽ được sửa.

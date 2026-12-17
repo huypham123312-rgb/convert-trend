@@ -1,0 +1,7 @@
+Convert Trend
+Copyright 2026 Convert Trend contributors
+
+This product includes software derived from Vertex
+(https://github.com/rainaku/Vertex, commit da78d7ff0bea50f1fc19d027a4bc4e3580a6bf69),
+Copyright rainaku, licensed under the Apache License, Version 2.0 (see LICENSE).
+Files under crates/ and frontend/ were modified from that source.
