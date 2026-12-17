@@ -75,7 +75,7 @@ describe('audit regressions', () => {
     await fireEvent.input(search, { target: { value: 'preset' } });
     expect(view.getByRole('button', { name: 'Fast' })).toBeTruthy();
     await fireEvent.input(search, { target: { value: 'shortcut' } });
-    expect(view.getByText('Shift + Drag')).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Ctrl' })).toBeTruthy();
     expect(view.queryByRole('button', { name: 'Fast' })).toBeNull();
     await fireEvent.input(search, { target: { value: 'no-match-123' } });
     expect(view.container.querySelector('.empty-search-card')).toBeTruthy();

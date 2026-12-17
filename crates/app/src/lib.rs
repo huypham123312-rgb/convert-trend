@@ -176,6 +176,7 @@ pub fn run() {
             set_window_passthrough,
             set_converting_state,
             set_app_language,
+            set_drag_modifier,
             tray_menu::get_tray_state,
             tray_menu::tray_action,
             center_window,

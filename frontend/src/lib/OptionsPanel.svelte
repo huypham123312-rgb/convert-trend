@@ -4,6 +4,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { t, language, setLanguage, type Language } from './i18n';
   import { REPO_URL, PRIVACY_URL, WEBSITE_URL } from './links';
+  import { dragKey, setDragKey, DRAG_KEYS, DRAG_KEY_LABELS, type DragKey } from './drag-key';
   import type { Options } from './types';
   import { defaultOptions, normalizeOptions, saveOptions } from './settings';
   import { isTauri } from './tauri-bridge';
@@ -196,6 +197,15 @@
     }
   }
 
+  async function handleDragKeyChange(key: DragKey) {
+    error = '';
+    try {
+      await setDragKey(key);
+    } catch {
+      error = $t('Không thể đổi phím. Hãy thử lại.');
+    }
+  }
+
   async function handleLanguageChange(lang: Language) {
     error = '';
     try {
@@ -366,7 +376,7 @@
   $: words = searchWords(searchQuery);
   $: isSearching = searchQuery.trim().length > 0;
   $: hasMatchAutostart = matchesSearch(words, 'Khởi động cùng Windows Start with Windows startup autostart boot');
-  $: hasMatchShortcuts = matchesSearch(words, 'Phím tắt Shortcuts Shift Kéo tệp Drag & Drop Hủy nhanh Quick dismiss Escape');
+  $: hasMatchShortcuts = matchesSearch(words, 'Phím tắt Shortcuts Shift Ctrl Alt Kéo tệp Drag & Drop Hủy nhanh Quick dismiss Escape');
   $: visibleSections = isSearching
     ? sections
         .map(section => ({ ...section, rows: section.rows.filter(id => {
@@ -393,10 +403,16 @@
 
               <div class="setting-row">
                 <div class="row-info">
-                  <span class="row-title">{$language === 'vi' ? 'Shift + Kéo tệp' : 'Shift + Drag & Drop'}</span>
-                  <span class="row-desc">{$language === 'vi' ? 'Giữ phím Shift trong khi kéo tệp bất kỳ từ Explorer để triệu hồi vòng quay chuyển đổi tức thì.' : 'Hold Shift while dragging files from Explorer to instantly summon the radial wheel.'}</span>
+                  <span class="row-title">{$language === 'vi' ? 'Phím giữ khi kéo tệp' : 'Key to hold while dragging'}</span>
+                  <span class="row-desc">{$language === 'vi'
+                    ? `Giữ ${DRAG_KEY_LABELS[$dragKey]} trong khi kéo tệp từ Explorer để hiện vòng tròn chuyển đổi. Nếu thả ra ngoài vòng tròn, Explorer vẫn hiểu Ctrl là sao chép, Alt là tạo lối tắt.`
+                    : `Hold ${DRAG_KEY_LABELS[$dragKey]} while dragging files from Explorer to summon the wheel. Dropped outside the wheel, Explorer still treats Ctrl as copy and Alt as create shortcut.`}</span>
                 </div>
-                <span class="badge-key">Shift + Drag</span>
+                <div class="seg" role="group" aria-label={$language === 'vi' ? 'Phím giữ khi kéo tệp' : 'Key to hold while dragging'}>
+                  {#each DRAG_KEYS as key}
+                    <button type="button" class="seg-btn" class:seg-on={$dragKey === key} aria-pressed={$dragKey === key} on:click={() => handleDragKeyChange(key)}>{DRAG_KEY_LABELS[key]}</button>
+                  {/each}
+                </div>
               </div>
 
               <div class="divider"></div>
@@ -779,17 +795,17 @@
               {#if $language === 'vi'}
                 <ol class="row-desc guide-steps">
                   <li>Mở thư mục có tệp cần đổi.</li>
-                  <li>Giữ <span class="badge-key">Shift</span> rồi kéo tệp: vòng tròn định dạng hiện ngay chỗ con trỏ.</li>
+                  <li>Giữ <span class="badge-key">{DRAG_KEY_LABELS[$dragKey]}</span> rồi kéo tệp: vòng tròn định dạng hiện ngay chỗ con trỏ. Đổi phím ở tab Phím tắt.</li>
                   <li>Thả tệp vào định dạng muốn đổi. Tệp mới nằm cạnh tệp gốc, tệp gốc giữ nguyên.</li>
-                  <li>Kéo nhiều tệp một lúc để đổi hàng loạt. Nhả Shift hoặc bấm Esc để huỷ.</li>
+                  <li>Kéo nhiều tệp một lúc để đổi hàng loạt. Nhả {DRAG_KEY_LABELS[$dragKey]} hoặc bấm Esc để huỷ.</li>
                 </ol>
                 <span class="row-desc">App chạy ở khay hệ thống (góc phải thanh tác vụ, có thể nằm trong nút ^). Bấm biểu tượng ở đó để mở lại cửa sổ này.</span>
               {:else}
                 <ol class="row-desc guide-steps">
                   <li>Open the folder with the file you want to convert.</li>
-                  <li>Hold <span class="badge-key">Shift</span> and drag the file: the format wheel appears at the cursor.</li>
+                  <li>Hold <span class="badge-key">{DRAG_KEY_LABELS[$dragKey]}</span> and drag the file: the format wheel appears at the cursor. Change the key under Shortcuts.</li>
                   <li>Drop it on the format you want. The new file lands next to the original, which stays untouched.</li>
-                  <li>Drag several files at once to convert a batch. Release Shift or press Esc to cancel.</li>
+                  <li>Drag several files at once to convert a batch. Release {DRAG_KEY_LABELS[$dragKey]} or press Esc to cancel.</li>
                 </ol>
                 <span class="row-desc">The app lives in the system tray (bottom right, possibly under the ^ button). Click its icon there to reopen this window.</span>
               {/if}

@@ -4,6 +4,7 @@ import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { defaultOptions, normalizeOptions, SETTINGS_KEY } from './settings';
 import { language } from './i18n';
+import { dragKey, DRAG_KEY_STORAGE } from './drag-key';
 
 const native = vi.hoisted(() => ({
   open: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock('./updater', async () => {
 import { checkForUpdates, installUpdate, openReleasePage, updateStore } from './updater';
 import OptionsPanel from './OptionsPanel.svelte';
 
-beforeEach(() => { language.set('en'); localStorage.clear(); });
+beforeEach(() => { language.set('en'); dragKey.set('shift'); localStorage.clear(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 function mount(options = defaultOptions()) {
@@ -208,4 +209,16 @@ it('shows how to use the app on the first tab, in the chosen language', async ()
   await tick();
   expect(view.getByText('Cách dùng')).toBeTruthy();
   expect(view.getByText(/Thả tệp vào định dạng muốn đổi/)).toBeTruthy();
+});
+
+it('lets the user pick which key summons the wheel and remembers it', async () => {
+  const view = mount();
+  expect(view.getByText(/Hold/).textContent).toContain('Shift');
+  await fireEvent.click(view.getByRole('button', { name: 'Shortcuts' }));
+  await fireEvent.click(view.getByRole('button', { name: 'Ctrl' }));
+  await waitFor(() => expect(get(dragKey)).toBe('ctrl'));
+  expect(localStorage.getItem(DRAG_KEY_STORAGE)).toBe('ctrl');
+  expect(view.getByRole('button', { name: 'Ctrl' }).getAttribute('aria-pressed')).toBe('true');
+  await fireEvent.click(view.getByRole('button', { name: 'General' }));
+  expect(view.getByText(/the format wheel appears/).textContent).toContain('Ctrl');
 });

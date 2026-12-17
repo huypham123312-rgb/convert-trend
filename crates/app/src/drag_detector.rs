@@ -1,9 +1,52 @@
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use tauri::{AppHandle, Emitter, Manager};
 
 static UI_BUSY: AtomicBool = AtomicBool::new(false);
 static ACTIVE_JOBS: AtomicUsize = AtomicUsize::new(0);
 static SETTINGS_OPEN: AtomicBool = AtomicBool::new(false);
+/// Which modifier summons the wheel while dragging; the user picks it.
+static DRAG_MODIFIER: AtomicU8 = AtomicU8::new(DragModifier::Shift as u8);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum DragModifier {
+    Shift = 0,
+    Ctrl = 1,
+    Alt = 2,
+}
+
+impl DragModifier {
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "shift" => Some(Self::Shift),
+            "ctrl" => Some(Self::Ctrl),
+            "alt" => Some(Self::Alt),
+            _ => None,
+        }
+    }
+
+    fn current() -> Self {
+        match DRAG_MODIFIER.load(Ordering::Relaxed) {
+            1 => Self::Ctrl,
+            2 => Self::Alt,
+            _ => Self::Shift,
+        }
+    }
+
+    /// Generic, left and right virtual-key codes for this modifier.
+    #[cfg(any(windows, test))]
+    fn virtual_keys(self) -> [u16; 3] {
+        match self {
+            Self::Shift => [0x10, 0xA0, 0xA1],
+            Self::Ctrl => [0x11, 0xA2, 0xA3],
+            Self::Alt => [0x12, 0xA4, 0xA5],
+        }
+    }
+}
+
+pub fn set_drag_modifier(modifier: DragModifier) {
+    DRAG_MODIFIER.store(modifier as u8, Ordering::Relaxed);
+}
 #[cfg(windows)]
 static DRAG_OVER_WEBVIEW: AtomicBool = AtomicBool::new(false);
 #[cfg(windows)]
@@ -69,7 +112,7 @@ mod windows_drag {
     use std::sync::{mpsc, OnceLock};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, POINT, WPARAM};
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, VK_ESCAPE, VK_LBUTTON, VK_LSHIFT, VK_RBUTTON, VK_RSHIFT, VK_SHIFT,
+        GetAsyncKeyState, VK_ESCAPE, VK_LBUTTON, VK_RBUTTON,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -83,7 +126,12 @@ mod windows_drag {
     static EVENTS: OnceLock<mpsc::Sender<Event>> = OnceLock::new();
     static TRACK_MOVES: AtomicBool = AtomicBool::new(false);
     static LEFT_DOWN: AtomicBool = AtomicBool::new(false);
-    static SHIFT_DOWN: AtomicBool = AtomicBool::new(false);
+    static MODIFIER_DOWN: AtomicBool = AtomicBool::new(false);
+
+    fn modifier_held() -> bool {
+        let key = DragModifier::current().virtual_keys()[0];
+        unsafe { GetAsyncKeyState(key as i32) as u16 & 0x8000 != 0 }
+    }
     static MAIN_HWND: AtomicIsize = AtomicIsize::new(0);
 
     unsafe extern "system" fn mouse_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -117,7 +165,7 @@ mod windows_drag {
                 WM_LBUTTONUP
             };
             let event = if message == down {
-                if (GetAsyncKeyState(VK_SHIFT as i32) as u16 & 0x8000) != 0 {
+                if modifier_held() {
                     LEFT_DOWN.store(true, Ordering::Relaxed);
                     TRACK_MOVES.store(true, Ordering::Relaxed);
                     let point = (*(lparam as *const MSLLHOOKSTRUCT)).pt;
@@ -145,7 +193,8 @@ mod windows_drag {
     unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
         if code >= 0 {
             let key = (*(lparam as *const KBDLLHOOKSTRUCT)).vkCode;
-            let is_shift = [VK_SHIFT, VK_LSHIFT, VK_RSHIFT]
+            let is_modifier = DragModifier::current()
+                .virtual_keys()
                 .iter()
                 .any(|v| key == u32::from(*v));
             match wparam as u32 {
@@ -157,7 +206,7 @@ mod windows_drag {
                                 let _ = sender.send(Event::Escape);
                             }
                         }
-                    } else if is_shift && !SHIFT_DOWN.swap(true, Ordering::Relaxed) {
+                    } else if is_modifier && !MODIFIER_DOWN.swap(true, Ordering::Relaxed) {
                         let primary = if GetSystemMetrics(SM_SWAPBUTTON) != 0 {
                             VK_RBUTTON
                         } else {
@@ -175,8 +224,8 @@ mod windows_drag {
                         }
                     }
                 }
-                WM_KEYUP | WM_SYSKEYUP if is_shift => {
-                    SHIFT_DOWN.store(false, Ordering::Relaxed);
+                WM_KEYUP | WM_SYSKEYUP if is_modifier => {
+                    MODIFIER_DOWN.store(false, Ordering::Relaxed);
                 }
                 _ => {}
             }
@@ -268,8 +317,7 @@ mod windows_drag {
                     Event::Move(point) => gesture.motion(
                         point.x,
                         point.y,
-                        unsafe { GetAsyncKeyState(VK_SHIFT as i32) as u16 & 0x8000 } != 0
-                            && !blocked(&app),
+                        modifier_held() && !blocked(&app),
                     ),
                     Event::Up => gesture.release(),
                     Event::Escape => gesture.escape(),
@@ -372,4 +420,35 @@ pub fn start_drag_detector(app: AppHandle) {
     windows_drag::start(app);
     #[cfg(not(windows))]
     let _ = app;
+}
+
+#[cfg(test)]
+mod modifier_tests {
+    use super::*;
+
+    #[test]
+    fn parses_only_the_offered_modifiers() {
+        assert_eq!(DragModifier::parse("shift"), Some(DragModifier::Shift));
+        assert_eq!(DragModifier::parse("ctrl"), Some(DragModifier::Ctrl));
+        assert_eq!(DragModifier::parse("alt"), Some(DragModifier::Alt));
+        assert_eq!(DragModifier::parse("a"), None);
+        assert_eq!(DragModifier::parse(""), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn modifier_keys_match_windows_virtual_key_codes() {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+        assert_eq!(DragModifier::Shift.virtual_keys(), [VK_SHIFT, VK_LSHIFT, VK_RSHIFT]);
+        assert_eq!(DragModifier::Ctrl.virtual_keys(), [VK_CONTROL, VK_LCONTROL, VK_RCONTROL]);
+        assert_eq!(DragModifier::Alt.virtual_keys(), [VK_MENU, VK_LMENU, VK_RMENU]);
+    }
+
+    #[test]
+    fn stores_the_chosen_modifier() {
+        set_drag_modifier(DragModifier::Alt);
+        assert_eq!(DragModifier::current(), DragModifier::Alt);
+        set_drag_modifier(DragModifier::Shift);
+        assert_eq!(DragModifier::current(), DragModifier::Shift);
+    }
 }

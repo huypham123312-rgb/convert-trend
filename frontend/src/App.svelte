@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from 'svelte';
   import { t, language, syncNativeLanguage } from './lib/i18n';
+  import { dragKey, syncNativeDragKey, DRAG_KEY_LABELS } from './lib/drag-key';
   import RadialWheel from './lib/RadialWheel.svelte';
   import type OptionsPanel from './lib/OptionsPanel.svelte';
   import { defaultOptions, loadOptions } from './lib/settings';
@@ -387,6 +388,7 @@
   onMount(async () => {
     options = loadOptions();
     void syncNativeLanguage($language).catch(error => console.warn('Language sync failed:', error));
+    void syncNativeDragKey($dragKey).catch(error => console.warn('Drag key sync failed:', error));
     window.addEventListener('keydown', handleKeyDown);
 
     // Subscribe to conversion progress
@@ -631,10 +633,10 @@
     />
   </div>
 
-  <!-- Hint pill — shown only when dragging without Shift -->
+  <!-- Hint pill — shown only when dragging without the drag key -->
   {#if isDragging && !wheelVisible}
     <div class="ctrl-hint">
-      <span class="ctrl-key">Shift</span>
+      <span class="ctrl-key">{DRAG_KEY_LABELS[$dragKey]}</span>
       <span>{$t("+ thả để chuyển đổi")}</span>
     </div>
   {/if}

@@ -8,7 +8,7 @@ Giữ **Shift** rồi kéo một tệp trong Explorer → vòng tròn định d�
 
 ## Vì sao mã nguồn công khai
 
-App này cần quyền theo dõi phím Shift và thao tác kéo chuột trên toàn Windows. Quyền đó cũng là thứ phần mềm độc hại hay dùng, nên toàn bộ mã nguồn để công khai ở đây để ai cũng tự kiểm tra được app làm gì và không làm gì.
+App này cần quyền theo dõi phím giữ khi kéo (Shift / Ctrl / Alt) và thao tác kéo chuột trên toàn Windows. Quyền đó cũng là thứ phần mềm độc hại hay dùng, nên toàn bộ mã nguồn để công khai ở đây để ai cũng tự kiểm tra được app làm gì và không làm gì.
 
 - App làm gì với máy bạn, nằm ở đâu trong code: [PRIVACY.md](PRIVACY.md).
 - Tự build từ mã nguồn này: xem mục [Tự build](#tự-build).
@@ -17,8 +17,8 @@ App này cần quyền theo dõi phím Shift và thao tác kéo chuột trên to
 
 1. Mở app: cửa sổ Cài đặt hiện ra kèm hướng dẫn; chọn **Tiếng Việt** hoặc **English** ở tab Chung.
 2. Đóng cửa sổ, app nằm ở khay hệ thống (góc phải thanh tác vụ, có thể nằm trong nút **^**).
-3. Giữ **Shift** và kéo tệp → thả vào định dạng muốn đổi. Kéo nhiều tệp một lúc để đổi hàng loạt.
-4. Nhả Shift hoặc bấm **Esc** để huỷ.
+3. Giữ **Shift** và kéo tệp → thả vào định dạng muốn đổi. Kéo nhiều tệp một lúc để đổi hàng loạt. Muốn dùng **Ctrl** hoặc **Alt** thay Shift: Cài đặt → Phím tắt.
+4. Nhả phím hoặc bấm **Esc** để huỷ.
 
 Một số định dạng cần công cụ có sẵn trên máy: video/âm thanh dùng FFmpeg, tài liệu Office dùng LibreOffice. Thiếu công cụ thì app báo, không tự tải gì về.
 

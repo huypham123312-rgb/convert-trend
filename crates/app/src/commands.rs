@@ -72,6 +72,14 @@ pub fn set_app_language(language: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn set_drag_modifier(key: String) -> Result<(), String> {
+    let modifier = crate::drag_detector::DragModifier::parse(&key)
+        .ok_or_else(|| "Unsupported drag key".to_string())?;
+    crate::drag_detector::set_drag_modifier(modifier);
+    Ok(())
+}
+
+#[tauri::command]
 pub fn get_input_formats(
     state: tauri::State<'_, AppState>,
 ) -> Vec<vertex_core::contract::FormatDefinition> {

@@ -2,11 +2,11 @@
 
 Convert Trend **không thu thập dữ liệu, không có tài khoản, không gửi tệp hay thông tin nào ra mạng.** Dưới đây là từng thứ app chạm vào, kèm chỗ trong mã nguồn để bạn tự kiểm tra.
 
-## Theo dõi phím Shift và chuột
+## Theo dõi phím giữ khi kéo và chuột
 
-- **Để làm gì:** nhận ra lúc bạn giữ Shift trong khi kéo tệp, để hiện vòng tròn định dạng.
+- **Để làm gì:** nhận ra lúc bạn giữ phím đã chọn (mặc định Shift, đổi được sang Ctrl hoặc Alt) trong khi kéo tệp, để hiện vòng tròn định dạng.
 - **Cách làm:** hook bàn phím và chuột cấp thấp của Windows (`SetWindowsHookExW`, `WH_KEYBOARD_LL`, `WH_MOUSE_LL`).
-- **Chỉ xét:** phím Shift, phím Esc, nút chuột trái/phải. Vị trí chuột chỉ được đọc khi đang kéo với Shift.
+- **Chỉ xét:** phím đã chọn (Shift / Ctrl / Alt), phím Esc, nút chuột trái/phải. Vị trí chuột chỉ được đọc khi đang kéo với phím đó.
 - **Không:** ghi lại phím bạn gõ, lưu ra tệp, hay gửi đi đâu. Các phím khác đi thẳng qua, app không đọc.
 - **Code:** [`crates/app/src/drag_detector.rs`](crates/app/src/drag_detector.rs) — hàm `keyboard_hook`, `mouse_hook`.
 
