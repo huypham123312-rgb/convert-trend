@@ -894,7 +894,7 @@
                   <div class="update-header-line">
                     <span class="row-title">{$language === 'vi' ? 'Trạng thái phát hành' : 'Release Status'}</span>
                     {#if $updateStore.status === 'available'}
-                      <span class="badge-update-pulse">v{$updateStore.latestVersion} AVAILABLE</span>
+                      <span class="badge-update-pulse">v{$updateStore.latestVersion} {$language === 'vi' ? 'MỚI' : 'AVAILABLE'}</span>
                     {/if}
                   </div>
                   <span class="row-desc">
@@ -903,7 +903,7 @@
                     {:else if $updateStore.status === 'up-to-date'}
                       {$language === 'vi' ? `Bạn đang sử dụng phiên bản mới nhất (v${$updateStore.currentVersion}).` : `You are running the latest version (v${$updateStore.currentVersion}).`}
                     {:else if $updateStore.status === 'available'}
-                      {$language === 'vi' ? `Đã có bản cập nhật mới v${$updateStore.latestVersion}! Bạn có thể tải và cài đặt ngay.` : `A new release v${$updateStore.latestVersion} is available!`}
+                      {$language === 'vi' ? `Đã có bản mới v${$updateStore.latestVersion}. Bấm «Tải bản mới», rồi chạy bộ cài vừa tải để cập nhật.` : `Version ${$updateStore.latestVersion} is out. Click “Download” and run the installer to update.`}
                     {:else if $updateStore.status === 'downloading'}
                       {$language === 'vi' ? `Đang tải bản cập nhật: ${$updateStore.downloadProgress}%` : `Downloading update: ${$updateStore.downloadProgress}%`}
                     {:else if $updateStore.status === 'downloaded'}
@@ -930,7 +930,7 @@
                       {:else if $updateStore.status === 'downloaded'}
                         {$language === 'vi' ? 'Khởi động lại' : 'Restart Now'}
                       {:else}
-                        {$language === 'vi' ? 'Cập nhật ngay' : 'Update Now'}
+                        {$language === 'vi' ? 'Tải bản mới' : 'Download'}
                       {/if}
                     </button>
                   {/if}

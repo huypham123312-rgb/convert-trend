@@ -1,6 +1,5 @@
 import { writable, get } from 'svelte/store';
 import { clean, coerce, compare, valid } from 'semver';
-import type { DownloadEvent, Update } from '@tauri-apps/plugin-updater';
 import { isTauri } from './tauri-bridge';
 import { t } from './i18n';
 
@@ -24,7 +23,7 @@ export interface UpdateInfo {
 }
 
 const GITHUB_REPO = 'huypham123312-rgb/convert-trend';
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.1.1';
 
 export const updateStore = writable<UpdateInfo>({
   status: 'idle',
@@ -40,7 +39,6 @@ export const updateStore = writable<UpdateInfo>({
   directDownloadUrl: null,
 });
 
-let activeUpdateInstance: Update | null = null;
 let checkInFlight: Promise<void> | null = null;
 
 export function checkForUpdates(manual = false): Promise<void> {
@@ -61,9 +59,10 @@ export function compareVersions(a: string, b: string): number {
   return compare(normA, normB);
 }
 /**
- * Check for new releases.
- * 1. Attempts Tauri official updater plugin (`check()`).
- * 2. Falls back to GitHub Releases API only when the plugin check fails.
+ * Ask the public repo's GitHub Releases API for the latest version. This is the
+ * only network request the app makes; it sends nothing about the user. There is
+ * no silent install: an unsigned build can't be verified by a self-updater, so
+ * the user downloads the installer in their browser.
  */
 async function performUpdateCheck(manual: boolean = false): Promise<void> {
   updateStore.update((s) => ({
@@ -72,44 +71,13 @@ async function performUpdateCheck(manual: boolean = false): Promise<void> {
     error: null,
   }));
 
-  // 1. Try Tauri v2 official Updater Plugin
-  if (isTauri) {
-    try {
-      const { check } = await import('@tauri-apps/plugin-updater');
+  try {
+    if (isTauri) {
       const { getVersion } = await import('@tauri-apps/api/app');
       const currentVersion = await getVersion();
       updateStore.update(s => ({ ...s, currentVersion }));
-      await activeUpdateInstance?.close();
-      activeUpdateInstance = null;
-      const update = await check();
-      if (!update) {
-        updateStore.update(s => ({ ...s, status: 'up-to-date', latestVersion: currentVersion, version: null, error: null }));
-        return;
-      }
-      if (update) {
-        activeUpdateInstance = update;
-        updateStore.set({
-          status: 'available',
-          currentVersion: update.currentVersion || APP_VERSION,
-          latestVersion: update.version,
-          version: update.version,
-          releaseNotes: update.body || '',
-          publishedAt: update.date || '',
-          downloadProgress: 0,
-          bytesDownloaded: 0,
-          totalBytes: 0,
-          error: null,
-          directDownloadUrl: null,
-        });
-        return;
-      }
-    } catch (err: unknown) {
-      console.warn('[Updater] Tauri plugin check failed, falling back to GitHub API:', err);
     }
-  }
 
-  // 2. Fallback to GitHub Releases API
-  try {
     const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
       signal: AbortSignal.timeout(15000),
       headers: {
@@ -141,7 +109,11 @@ async function performUpdateCheck(manual: boolean = false): Promise<void> {
     const exeAsset = Array.isArray(data.assets)
       ? data.assets.find((a: GitHubReleaseAsset) => a.name?.endsWith('.exe'))
       : null;
-    const downloadUrl = exeAsset ? exeAsset.browser_download_url : data.html_url;
+    // Only ever send the user to this repo's own downloads.
+    const candidate = exeAsset ? exeAsset.browser_download_url : data.html_url;
+    const downloadUrl = typeof candidate === 'string' && candidate.startsWith(`https://github.com/${GITHUB_REPO}/`)
+      ? candidate
+      : null;
 
     const currentVersion = get(updateStore).currentVersion;
     if (tag && compareVersions(tag, currentVersion) > 0) {
@@ -179,90 +151,16 @@ async function performUpdateCheck(manual: boolean = false): Promise<void> {
 }
 
 /**
- * Downloads and installs the pending update.
+ * Opens the new installer (or the release page) in the browser.
  */
 export async function installUpdate(): Promise<void> {
-  const currentStatus = get(updateStore).status;
-  if (currentStatus === 'downloading') return;
-  if (currentStatus === 'downloaded') {
-    if (isTauri) {
-      try {
-        const { relaunch } = await import('@tauri-apps/plugin-process');
-        await relaunch();
-      } catch {}
-    }
-    return;
-  }
-
-  if (!activeUpdateInstance) {
-    // If we only have direct download URL, open it
-    const targetUrl = get(updateStore).directDownloadUrl;
-    if (targetUrl) {
-      try {
-        await openReleasePage(targetUrl);
-      } catch (err: unknown) {
-        updateStore.update(s => ({
-          ...s,
-          status: 'error',
-          error: err instanceof Error ? err.message : String(err),
-        }));
-      }
-    }
-    return;
-  }
-
-  updateStore.update((s) => ({
-    ...s,
-    status: 'downloading',
-    downloadProgress: 0,
-    bytesDownloaded: 0,
-    totalBytes: 0,
-    error: null,
-  }));
-
   try {
-    let totalLen = 0;
-    let downloaded = 0;
-
-    await activeUpdateInstance.downloadAndInstall((event: DownloadEvent) => {
-      if (event.event === 'Started') {
-        totalLen = event.data?.contentLength || 0;
-        updateStore.update((s) => ({
-          ...s,
-          totalBytes: totalLen,
-        }));
-      } else if (event.event === 'Progress') {
-        downloaded += event.data?.chunkLength || 0;
-        const progress = totalLen > 0 ? Math.min(100, Math.round((downloaded / totalLen) * 100)) : 0;
-        updateStore.update((s) => ({
-          ...s,
-          bytesDownloaded: downloaded,
-          downloadProgress: progress,
-        }));
-      } else if (event.event === 'Finished') {
-        updateStore.update((s) => ({
-          ...s,
-          status: 'downloaded',
-          downloadProgress: 100,
-        }));
-      }
-    });
-
-    // On Windows, downloadAndInstall launches the installer and exits.
-    // On other platforms, relaunch() will restart into the new version.
-    if (isTauri) {
-      try {
-        const { relaunch } = await import('@tauri-apps/plugin-process');
-        await relaunch();
-      } catch {}
-    }
+    await openReleasePage(get(updateStore).directDownloadUrl ?? undefined);
   } catch (err: unknown) {
-    console.error('[Updater] Install failed:', err);
-    const detail = err instanceof Error && err.message ? err.message : String(err);
-    updateStore.update((s) => ({
+    updateStore.update(s => ({
       ...s,
       status: 'error',
-      error: `${get(t)('Lỗi cài đặt')}: ${detail}`,
+      error: err instanceof Error ? err.message : String(err),
     }));
   }
 }

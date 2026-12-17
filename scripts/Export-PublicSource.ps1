@@ -9,9 +9,14 @@ $dest = [IO.Path]::GetFullPath($Destination)
 if (-not (Test-Path -LiteralPath (Join-Path $dest '.git'))) { throw "Not a git checkout: $dest" }
 if ($dest.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw 'Destination must be outside this repo' }
 
-$excluded = @('.claude/', 'docs/', 'mẫu/', 'AGENTS.md')
+# Windows PowerShell 5.1 reads a BOM-less script as ANSI, so a literal 'mẫu/'
+# here never matched and the sample images leaked. Build it from code points.
+$samples = 'm' + [char]0x1EAB + 'u/'
+$excluded = @('.claude/', 'docs/', $samples, 'AGENTS.md')
 Push-Location $root
 try {
+    # git prints UTF-8 paths; decode them as such regardless of the console code page.
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
     $files = git -c core.quotepath=off ls-files --cached --others --exclude-standard
     if ($LASTEXITCODE) { throw 'git ls-files failed' }
 } finally { Pop-Location }

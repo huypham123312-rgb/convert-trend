@@ -1,6 +1,6 @@
 # Quyền riêng tư và những gì app làm trên máy bạn
 
-Convert Trend **không thu thập dữ liệu, không có tài khoản, không gửi tệp hay thông tin nào ra mạng.** Dưới đây là từng thứ app chạm vào, kèm chỗ trong mã nguồn để bạn tự kiểm tra.
+Convert Trend **không thu thập dữ liệu, không có tài khoản, không gửi tệp hay thông tin nào ra mạng.** Kết nối duy nhất app tự mở là hỏi GitHub xem có bản mới không (xem mục Mạng). Dưới đây là từng thứ app chạm vào, kèm chỗ trong mã nguồn để bạn tự kiểm tra.
 
 ## Theo dõi phím giữ khi kéo và chuột
 
@@ -20,8 +20,9 @@ Convert Trend **không thu thập dữ liệu, không có tài khoản, không g
 ## Mạng
 
 - Phần Rust của app không có thư viện mạng nào (xem [`Cargo.toml`](Cargo.toml)).
-- Cửa sổ giao diện bị chặn mọi kết nối ra ngoài bằng chính sách CSP ở [`crates/app/tauri.conf.json`](crates/app/tauri.conf.json) (`connect-src` chỉ cho phép nội bộ).
-- Kiểm tra bản mới **chưa hoạt động** ở bản hiện tại. Khi bật, nó chỉ hỏi trang Releases của repo này trên GitHub và không gửi thông tin gì về bạn.
+- Cửa sổ giao diện bị chặn mọi kết nối ra ngoài bằng chính sách CSP ở [`crates/app/tauri.conf.json`](crates/app/tauri.conf.json). `connect-src` chỉ mở thêm đúng một địa chỉ: `https://api.github.com`.
+- **Kiểm tra bản mới:** khoảng 10 giây sau khi mở app, và khi bạn bấm «Kiểm tra cập nhật», app hỏi `api.github.com/repos/huypham123312-rgb/convert-trend/releases/latest` xem số phiên bản mới nhất. Yêu cầu không kèm tệp, cài đặt hay mã máy nào của bạn; như mọi trang web, GitHub vẫn thấy địa chỉ IP. Code: [`frontend/src/lib/updater.ts`](frontend/src/lib/updater.ts).
+- App **không tự tải hay tự cài** bản mới. Có bản mới thì nút «Tải bản mới» mở trình duyệt tới trang tải của chính repo này; bạn tự chạy bộ cài.
 - Các nút GitHub / Website trong Cài đặt chỉ mở trình duyệt khi bạn bấm.
 
 ## Lưu trên máy

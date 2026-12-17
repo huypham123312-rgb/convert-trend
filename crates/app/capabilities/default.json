@@ -14,7 +14,6 @@
     "opener:default",
     "dialog:default",
     "notification:default",
-    "process:default",
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled"
