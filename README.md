@@ -21,7 +21,7 @@ App này cần quyền theo dõi phím giữ khi kéo (Shift / Ctrl / Alt) và t
 4. Nhả phím hoặc bấm **Esc** để huỷ.
 
 - **Video, âm thanh:** dùng FFmpeg (bản LGPL) **gói sẵn trong bộ cài**, không cần cài thêm.
-- **PDF:** sang ảnh (mỗi trang một ảnh; nhiều trang thì nằm trong thư mục cùng tên), sang TXT, sang Word. PDF → Word giữ chữ và đoạn văn, **không giữ bố cục, bảng, hình**; PDF scan (chỉ có ảnh) thì đổi sang ảnh. Dùng PDFium gói sẵn.
+- **PDF:** sang ảnh (mỗi trang một ảnh; nhiều trang thì nằm trong thư mục cùng tên), sang TXT, sang Word. PDF → Word giữ phông, cỡ, màu, đậm/nghiêng, căn lề, khổ giấy, hình và bảng có kẻ ô (cả ô gộp, ô tô nền); trang dạng thiết kế (slide, poster) giữ nguyên hình nền và đặt chữ sửa được đúng chỗ; bảng không kẻ có thể lệch. PDF scan (chỉ có ảnh) thì đổi sang ảnh. Dùng PDFium gói sẵn.
 - **Tài liệu Office (Word, Excel, PowerPoint):** cần [LibreOffice](https://www.libreoffice.org/download/) cài trên máy. Chưa có thì app báo, không tự tải gì về.
 
 ## Tự build

@@ -133,5 +133,9 @@ fn pdf_becomes_an_editable_docx() {
     std::io::Read::read_to_string(&mut zip.by_name("word/document.xml").unwrap(), &mut xml).unwrap();
     assert!(xml.contains("Hello Word"));
     assert!(xml.contains("Second page &amp; more"));
-    assert!(xml.contains(r#"w:type="page""#));
+    // Each PDF page is its own Word section with the PDF paper size.
+    assert_eq!(xml.matches("<w:sectPr>").count(), 2);
+    assert!(xml.contains(r#"<w:pgSz w:w="11900" w:h="16840"/>"#));
+    assert!(xml.contains(r#"<w:sz w:val="48"/>"#), "24 pt Helvetica keeps its size");
+    assert!(xml.contains(r#"w:ascii="Helvetica""#));
 }
