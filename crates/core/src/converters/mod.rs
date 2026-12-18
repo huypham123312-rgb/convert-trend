@@ -5,6 +5,7 @@ pub mod ffmpeg;
 pub mod image;
 pub mod office;
 pub mod pdf_document;
+pub mod pdfium;
 pub mod render;
 mod text;
 

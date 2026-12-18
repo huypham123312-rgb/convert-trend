@@ -11,6 +11,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 infer.workspace = true
 image.workspace = true
+pdfium-render.workspace = true
 ravif.workspace = true
 rgb.workspace = true
 sha2.workspace = true

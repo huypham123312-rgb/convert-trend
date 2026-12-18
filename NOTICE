@@ -6,6 +6,11 @@ This product includes software derived from Vertex
 Copyright rainaku, licensed under the Apache License, Version 2.0 (see LICENSE).
 Files under crates/ and frontend/ were modified from that source.
 
+The Windows installer bundles PDFium (https://pdfium.googlesource.com/pdfium/,
+BSD-3-Clause / Apache-2.0) as built by https://github.com/bblanchon/pdfium-binaries,
+unmodified; exact build and SHA-256: scripts/Fetch-Pdfium.ps1. Its licence texts,
+and those of the libraries built into it, are installed in bin/pdfium-licenses/.
+
 The Windows installer bundles FFmpeg (https://ffmpeg.org), an LGPL build from
 https://github.com/BtbN/FFmpeg-Builds, unmodified and loaded as separate DLLs.
 Exact build and SHA-256: scripts/Fetch-FFmpeg.ps1. Its licence text and source

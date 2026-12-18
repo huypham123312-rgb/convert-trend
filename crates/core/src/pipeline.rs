@@ -61,6 +61,14 @@ pub(crate) fn execute(
         current_format = *format;
     }
 
+    // A multi-page result (PDF → images) is published as a folder instead.
+    let pages = crate::path_utils::pages_dir(&current);
+    if pages.is_dir() {
+        let folder = crate::path_utils::publish_pages(source, &pages, opts)?;
+        progress(1.0);
+        return Ok(folder);
+    }
+
     let mut staged = tempfile::TempPath::try_from_path(current).map_err(io)?;
     loop {
         cancel.check()?;

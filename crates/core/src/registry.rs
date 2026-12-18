@@ -24,11 +24,16 @@ impl Default for Registry {
         reg.register(Arc::new(crate::converters::data::TextConverter));
         reg.register(Arc::new(crate::converters::archive::ArchiveConverter));
         reg.register(Arc::new(crate::converters::render::SvgConverter));
+        // PDFium (bundled) before Poppler (only if the user installed it).
+        reg.register(Arc::new(crate::converters::pdfium::PdfiumImageConverter));
+        reg.register(Arc::new(crate::converters::pdfium::PdfiumTextConverter));
         reg.register(Arc::new(crate::converters::render::PdfConverter));
         reg.register(Arc::new(crate::converters::render::PdfTextConverter));
         reg.register(Arc::new(
             crate::converters::pdf_document::PdfDocumentConverter,
         ));
+        // After pdf2docx, which rebuilds layout better when a user has installed it.
+        reg.register(Arc::new(crate::converters::pdfium::PdfiumDocxConverter));
         reg.register(Arc::new(crate::converters::render::AvifFfmpegConverter));
         reg.register(Arc::new(crate::converters::render::MagickImageConverter(
             Format::Avif,

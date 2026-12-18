@@ -3,6 +3,7 @@ node_modules/
 frontend/dist/
 engines/bin/
 engines/ffmpeg/
+engines/pdfium/
 .env
 .env.*
 *.log

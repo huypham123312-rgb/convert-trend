@@ -23,7 +23,7 @@ export interface UpdateInfo {
 }
 
 const GITHUB_REPO = 'huypham123312-rgb/convert-trend';
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.1.2';
 
 export const updateStore = writable<UpdateInfo>({
   status: 'idle',

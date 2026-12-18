@@ -161,6 +161,66 @@ pub fn resolve_target_path(input: &Path, format: Format, opts: &Options) -> Resu
     unreachable!()
 }
 
+/// Where a converter that yields one file per page (PDF → images) puts the
+/// pages, beside its normal single `output`.
+pub fn pages_dir(output: &Path) -> PathBuf {
+    let mut name = output.as_os_str().to_owned();
+    name.push(".pages");
+    PathBuf::from(name)
+}
+
+/// Publishes a filled [`pages_dir`] as a new folder named after the input, with
+/// each page renamed `<stem>-NN.ext`. Never merges into or replaces an existing
+/// folder: a taken name always moves on to `<stem> (N)`.
+pub fn publish_pages(input: &Path, pages: &Path, opts: &Options) -> Result<PathBuf> {
+    let io = |path: &Path| {
+        let path = path.to_path_buf();
+        move |source| VertexError::Io { path, source }
+    };
+    let directory = opts
+        .output_dir
+        .as_deref()
+        .filter(|p| !p.as_os_str().is_empty() && !p.to_string_lossy().trim().is_empty())
+        .unwrap_or_else(|| parent_dir(input));
+    let stem = safe_stem(input).to_string_lossy().into_owned();
+    let mut files: Vec<PathBuf> = std::fs::read_dir(pages)
+        .map_err(io(pages))?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    files.sort();
+    let width = files.len().to_string().len().max(2);
+    for (index, file) in files.iter().enumerate() {
+        let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("png");
+        let renamed = pages.join(format!("{stem}-{:0width$}.{ext}", index + 1));
+        std::fs::rename(file, &renamed).map_err(io(file))?;
+    }
+    for counter in 0u64.. {
+        let name = if counter == 0 {
+            stem.clone()
+        } else {
+            format!("{stem} ({counter})")
+        };
+        let candidate = directory.join(name);
+        if entry_exists(&candidate)? {
+            continue;
+        }
+        if opts.collision_policy == crate::CollisionPolicy::FailIfExists && counter > 0 {
+            break;
+        }
+        // Renaming onto an existing folder fails, so a racing creator is safe.
+        match std::fs::rename(pages, &candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(_) if entry_exists(&candidate)? => continue,
+            Err(source) => return Err(VertexError::Io { path: candidate, source }),
+        }
+    }
+    Err(VertexError::Io {
+        path: directory.join(&stem),
+        source: std::io::Error::new(std::io::ErrorKind::AlreadyExists, "Target already exists"),
+    })
+}
+
 /// Temporary output owns cleanup on every error, cancellation and unwind.
 pub fn stage_output(output: &Path) -> Result<tempfile::TempPath> {
     tempfile::Builder::new()
