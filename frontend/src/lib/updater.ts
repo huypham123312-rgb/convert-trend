@@ -19,7 +19,7 @@ export interface UpdateInfo {
 }
 
 const GITHUB_REPO = 'huypham123312-rgb/convert-trend';
-const APP_VERSION = '0.1.4';
+const APP_VERSION = '0.1.5';
 /** Version that started a self-update; read on the next launch to say it finished. */
 const UPDATED_FROM_KEY = 'convert-trend.updated-from.v1';
 
