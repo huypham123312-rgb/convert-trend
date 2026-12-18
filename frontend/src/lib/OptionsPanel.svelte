@@ -903,11 +903,13 @@
                     {:else if $updateStore.status === 'up-to-date'}
                       {$language === 'vi' ? `Bạn đang sử dụng phiên bản mới nhất (v${$updateStore.currentVersion}).` : `You are running the latest version (v${$updateStore.currentVersion}).`}
                     {:else if $updateStore.status === 'available'}
-                      {$language === 'vi' ? `Đã có bản mới v${$updateStore.latestVersion}. Bấm «Tải bản mới», rồi chạy bộ cài vừa tải để cập nhật.` : `Version ${$updateStore.latestVersion} is out. Click “Download” and run the installer to update.`}
+                      {$language === 'vi' ? `Đã có bản mới v${$updateStore.latestVersion}. Bấm «Cập nhật ngay»: app tự tải, tự cài rồi tự mở lại.` : `Version ${$updateStore.latestVersion} is out. Click “Update now”: the app downloads, installs and reopens by itself.`}
                     {:else if $updateStore.status === 'downloading'}
                       {$language === 'vi' ? `Đang tải bản cập nhật: ${$updateStore.downloadProgress}%` : `Downloading update: ${$updateStore.downloadProgress}%`}
-                    {:else if $updateStore.status === 'downloaded'}
-                      {$language === 'vi' ? 'Đã tải xong bản cập nhật! Khởi động lại ứng dụng để áp dụng.' : 'Update downloaded! Restart to apply.'}
+                    {:else if $updateStore.status === 'installing'}
+                      {$language === 'vi' ? 'Đang cài đặt bản mới… App sẽ tự mở lại.' : 'Installing… The app will reopen by itself.'}
+                    {:else if $updateStore.status === 'updated'}
+                      {$language === 'vi' ? `Đã cập nhật xong lên v${$updateStore.currentVersion}.` : `Updated to v${$updateStore.currentVersion}.`}
                     {:else if $updateStore.status === 'error'}
                       <span class="update-error-text">{$updateStore.error || ($language === 'vi' ? 'Lỗi kiểm tra cập nhật.' : 'Update check failed.')}</span>
                     {:else}
@@ -917,20 +919,20 @@
                 </div>
 
                 <div class="update-actions">
-                  {#if $updateStore.status === 'available' || $updateStore.status === 'downloading' || $updateStore.status === 'downloaded' || ($updateStore.status === 'error' && ($updateStore.version || $updateStore.latestVersion !== $updateStore.currentVersion))}
+                  {#if $updateStore.status === 'available' || $updateStore.status === 'downloading' || $updateStore.status === 'installing' || ($updateStore.status === 'error' && $updateStore.version)}
                     <button
                       type="button"
                       class="btn-update-primary"
                       on:click={installUpdate}
-                      disabled={$updateStore.status === 'downloading'}
+                      disabled={$updateStore.status === 'downloading' || $updateStore.status === 'installing'}
                     >
-                      {#if $updateStore.status === 'downloading'}
+                      {#if $updateStore.status === 'downloading' || $updateStore.status === 'installing'}
                         <span class="spinner-inline"></span>
                         <span>{$updateStore.downloadProgress}%</span>
-                      {:else if $updateStore.status === 'downloaded'}
-                        {$language === 'vi' ? 'Khởi động lại' : 'Restart Now'}
+                      {:else if $updateStore.status === 'error'}
+                        {$language === 'vi' ? 'Thử lại' : 'Try again'}
                       {:else}
-                        {$language === 'vi' ? 'Tải bản mới' : 'Download'}
+                        {$language === 'vi' ? 'Cập nhật ngay' : 'Update now'}
                       {/if}
                     </button>
                   {/if}
@@ -939,7 +941,7 @@
                     type="button"
                     class="btn-subtle"
                     on:click={() => checkForUpdates(true)}
-                    disabled={$updateStore.status === 'checking' || $updateStore.status === 'downloading'}
+                    disabled={$updateStore.status === 'checking' || $updateStore.status === 'downloading' || $updateStore.status === 'installing'}
                   >
                     {#if $updateStore.status === 'checking'}
                       <span class="spinner-inline"></span>
@@ -953,8 +955,8 @@
               </div>
 
               <!-- Download progress bar -->
-              {#if $updateStore.status === 'downloading'}
-                <div class="update-progress-container">
+              {#if $updateStore.status === 'downloading' || $updateStore.status === 'installing'}
+                <div class="update-progress-container" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={$updateStore.downloadProgress}>
                   <div class="update-progress-bar" style="width: {$updateStore.downloadProgress}%;"></div>
                 </div>
               {/if}

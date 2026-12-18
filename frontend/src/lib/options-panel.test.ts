@@ -196,8 +196,8 @@ it('keeps update actions connected to their handlers', async () => {
   await fireEvent.click(view.getByRole('button', { name: 'Check for Updates' }));
   expect(checkForUpdates).toHaveBeenCalledWith(true);
   updateStore.set({ ...get(updateStore), status: 'available' });
-  await waitFor(() => expect(view.getByRole('button', { name: 'Download' })).toBeTruthy());
-  await fireEvent.click(view.getByRole('button', { name: 'Download' }));
+  await waitFor(() => expect(view.getByRole('button', { name: 'Update now' })).toBeTruthy());
+  await fireEvent.click(view.getByRole('button', { name: 'Update now' }));
   expect(installUpdate).toHaveBeenCalledTimes(1);
 });
 

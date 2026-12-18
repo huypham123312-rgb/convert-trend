@@ -8,7 +8,7 @@
   import { playSound } from './lib/sound';
   import './lib/theme';
   import { runConversionBatch } from './lib/conversion-batch';
-  import { checkForUpdates } from './lib/updater';
+  import { announceFinishedUpdate, checkForUpdates } from './lib/updater';
   import {
     detectFile,
     getAvailableTargets,
@@ -560,6 +560,7 @@
           void checkForUpdates(false);
         });
         if (!destroyed && await takeLaunchSettings()) void openSettings();
+        void announceFinishedUpdate();
       } catch (err) {
         console.warn('Failed to register Tauri event handlers:', err);
       }

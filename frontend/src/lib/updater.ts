@@ -1,15 +1,11 @@
 import { writable, get } from 'svelte/store';
 import { clean, coerce, compare, valid } from 'semver';
-import { isTauri } from './tauri-bridge';
+import type { Update } from '@tauri-apps/plugin-updater';
+import { isTauri, sendDesktopNotification } from './tauri-bridge';
 import { t } from './i18n';
 
-interface GitHubReleaseAsset {
-  name?: string;
-  browser_download_url?: string;
-}
-
 export interface UpdateInfo {
-  status: 'idle' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'downloaded' | 'error';
+  status: 'idle' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'installing' | 'updated' | 'error';
   currentVersion: string;
   latestVersion: string;
   version?: string | null;
@@ -23,7 +19,9 @@ export interface UpdateInfo {
 }
 
 const GITHUB_REPO = 'huypham123312-rgb/convert-trend';
-const APP_VERSION = '0.1.3';
+const APP_VERSION = '0.1.4';
+/** Version that started a self-update; read on the next launch to say it finished. */
+const UPDATED_FROM_KEY = 'convert-trend.updated-from.v1';
 
 export const updateStore = writable<UpdateInfo>({
   status: 'idle',
@@ -39,11 +37,13 @@ export const updateStore = writable<UpdateInfo>({
   directDownloadUrl: null,
 });
 
+let pending: Update | null = null;
 let checkInFlight: Promise<void> | null = null;
 
 export function checkForUpdates(manual = false): Promise<void> {
   if (checkInFlight) return checkInFlight;
-  if (get(updateStore).status === 'downloading') return Promise.resolve();
+  const status = get(updateStore).status;
+  if (status === 'downloading' || status === 'installing') return Promise.resolve();
   checkInFlight = performUpdateCheck(manual).finally(() => { checkInFlight = null; });
   return checkInFlight;
 }
@@ -58,111 +58,111 @@ export function compareVersions(a: string, b: string): number {
   if (!normA || !normB) return 0;
   return compare(normA, normB);
 }
+
 /**
- * Ask the public repo's GitHub Releases API for the latest version. This is the
- * only network request the app makes; it sends nothing about the user. There is
- * no silent install: an unsigned build can't be verified by a self-updater, so
- * the user downloads the installer in their browser.
+ * Asks the public repo's `latest.json` (through the Tauri updater) whether a
+ * newer version exists. The request carries nothing about the user.
  */
-async function performUpdateCheck(manual: boolean = false): Promise<void> {
-  updateStore.update((s) => ({
-    ...s,
-    status: 'checking',
-    error: null,
-  }));
-
+async function performUpdateCheck(manual: boolean): Promise<void> {
+  updateStore.update(s => ({ ...s, status: 'checking', error: null }));
   try {
-    if (isTauri) {
-      const { getVersion } = await import('@tauri-apps/api/app');
-      const currentVersion = await getVersion();
-      updateStore.update(s => ({ ...s, currentVersion }));
-    }
-
-    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        Accept: 'application/vnd.github.v3+json',
-      },
-    });
-
-    if (res.status === 404) {
-      // No releases published yet on GitHub repo
-      updateStore.update((s) => ({
-        ...s,
-        status: 'up-to-date',
-        latestVersion: s.currentVersion,
-        error: null,
-      }));
+    if (!isTauri) {
+      updateStore.update(s => ({ ...s, status: 'up-to-date' }));
       return;
     }
-
-    if (!res.ok) {
-      throw new Error(`GitHub API HTTP ${res.status}: ${res.statusText}`);
-    }
-
-    const data = await res.json();
-    const tag = (data.tag_name || '').replace(/^v/, '');
-    const notes = data.body || '';
-    const pubDate = data.published_at || '';
-
-    // Find Windows installer asset (.exe)
-    const exeAsset = Array.isArray(data.assets)
-      ? data.assets.find((a: GitHubReleaseAsset) => a.name?.endsWith('.exe'))
-      : null;
-    // Only ever send the user to this repo's own downloads.
-    const candidate = exeAsset ? exeAsset.browser_download_url : data.html_url;
-    const downloadUrl = typeof candidate === 'string' && candidate.startsWith(`https://github.com/${GITHUB_REPO}/`)
-      ? candidate
-      : null;
-
-    const currentVersion = get(updateStore).currentVersion;
-    if (tag && compareVersions(tag, currentVersion) > 0) {
+    const { getVersion } = await import('@tauri-apps/api/app');
+    const currentVersion = await getVersion();
+    const { check } = await import('@tauri-apps/plugin-updater');
+    const update = await check({ timeout: 15000 });
+    pending = update;
+    if (update && compareVersions(update.version, currentVersion) > 0) {
       updateStore.set({
         status: 'available',
         currentVersion,
-        latestVersion: tag,
-        version: tag,
-        releaseNotes: notes,
-        publishedAt: pubDate,
+        latestVersion: update.version,
+        version: update.version,
+        releaseNotes: update.body ?? '',
+        publishedAt: update.date ?? '',
         downloadProgress: 0,
         bytesDownloaded: 0,
         totalBytes: 0,
         error: null,
-        directDownloadUrl: downloadUrl,
+        directDownloadUrl: `https://github.com/${GITHUB_REPO}/releases/tag/v${update.version}`,
       });
     } else {
-      updateStore.update((s) => ({
-        ...s,
-        status: 'up-to-date',
-        latestVersion: tag || s.currentVersion,
-        version: null,
-        error: null,
-      }));
+      updateStore.update(s => ({ ...s, currentVersion, status: 'up-to-date', latestVersion: currentVersion, version: null }));
     }
   } catch (err: unknown) {
     console.error('[Updater] Check failed:', err);
-    const errMsg = err instanceof Error && err.message ? err.message : get(t)('Không thể kết nối đến máy chủ cập nhật.');
-    updateStore.update((s) => ({
+    updateStore.update(s => ({
       ...s,
       status: manual ? 'error' : 'idle',
-      error: manual ? errMsg : null,
+      error: manual ? errorText(err) : null,
     }));
   }
 }
 
+function errorText(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === 'string' && err) return err;
+  return get(t)('Không thể kết nối đến máy chủ cập nhật.');
+}
+
 /**
- * Opens the new installer (or the release page) in the browser.
+ * Downloads the new installer with progress, checks its signature against the
+ * key built into the app, then installs it silently. On Windows the app exits
+ * here and the installer starts it again on the new version.
  */
 export async function installUpdate(): Promise<void> {
-  try {
-    await openReleasePage(get(updateStore).directDownloadUrl ?? undefined);
-  } catch (err: unknown) {
-    updateStore.update(s => ({
-      ...s,
-      status: 'error',
-      error: err instanceof Error ? err.message : String(err),
-    }));
+  const update = pending;
+  if (!update) {
+    await openReleasePage(get(updateStore).directDownloadUrl ?? undefined).catch(() => {});
+    return;
   }
+  let total = 0;
+  let received = 0;
+  updateStore.update(s => ({ ...s, status: 'downloading', downloadProgress: 0, bytesDownloaded: 0, totalBytes: 0, error: null }));
+  try {
+    localStorage.setItem(UPDATED_FROM_KEY, get(updateStore).currentVersion);
+    await update.downloadAndInstall(event => {
+      if (event.event === 'Started') {
+        total = event.data.contentLength ?? 0;
+        updateStore.update(s => ({ ...s, totalBytes: total }));
+      } else if (event.event === 'Progress') {
+        received += event.data.chunkLength;
+        const percent = total > 0 ? Math.min(100, Math.floor((received / total) * 100)) : 0;
+        updateStore.update(s => ({ ...s, bytesDownloaded: received, downloadProgress: percent }));
+      } else if (event.event === 'Finished') {
+        updateStore.update(s => ({ ...s, status: 'installing', downloadProgress: 100 }));
+      }
+    });
+  } catch (err: unknown) {
+    localStorage.removeItem(UPDATED_FROM_KEY);
+    console.error('[Updater] Install failed:', err);
+    updateStore.update(s => ({ ...s, status: 'error', error: errorText(err) }));
+  }
+}
+
+/**
+ * Called once at startup: if the previous run started a self-update and this
+ * run is newer, say so in the About card and with a desktop notification.
+ */
+export async function announceFinishedUpdate(): Promise<void> {
+  const from = localStorage.getItem(UPDATED_FROM_KEY);
+  if (!from) return;
+  localStorage.removeItem(UPDATED_FROM_KEY);
+  let current = get(updateStore).currentVersion;
+  if (isTauri) {
+    const { getVersion } = await import('@tauri-apps/api/app');
+    current = await getVersion();
+  }
+  if (compareVersions(current, from) <= 0) return;
+  updateStore.update(s => ({ ...s, status: 'updated', currentVersion: current, latestVersion: current, version: null }));
+  const tr = get(t);
+  await sendDesktopNotification(
+    tr('Đã cập nhật xong'),
+    tr('Convert Trend đã lên phiên bản {version}.').replace('{version}', current),
+  );
 }
 
 /**

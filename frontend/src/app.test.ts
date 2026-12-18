@@ -41,7 +41,7 @@ vi.mock('./lib/tauri-bridge', () => ({
 }));
 vi.mock('./lib/updater', async () => {
   const { writable } = await import('svelte/store');
-  return { checkForUpdates: vi.fn(), installUpdate: vi.fn(), openReleasePage: vi.fn(), updateStore: writable({ currentVersion: '0.1.0', status: 'idle' }) };
+  return { announceFinishedUpdate: vi.fn(async () => {}), checkForUpdates: vi.fn(), installUpdate: vi.fn(), openReleasePage: vi.fn(), updateStore: writable({ currentVersion: '0.1.0', status: 'idle' }) };
 });
 import App from './App.svelte';
 import { language } from './lib/i18n';

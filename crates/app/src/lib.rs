@@ -162,6 +162,9 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        // Downloads are checked against the public key in tauri.conf.json
+        // before anything runs; the installer then updates silently.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             detect_file,
             get_input_formats,
