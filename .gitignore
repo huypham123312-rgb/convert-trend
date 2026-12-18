@@ -2,6 +2,7 @@ target/
 node_modules/
 frontend/dist/
 engines/bin/
+engines/ffmpeg/
 .env
 .env.*
 *.log

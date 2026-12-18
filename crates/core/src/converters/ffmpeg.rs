@@ -48,6 +48,14 @@ fn find_binary(name: &str) -> Option<PathBuf> {
         name.to_owned()
     };
     let mut candidates = Vec::new();
+    // The installer ships an LGPL FFmpeg in `bin/` next to the app. Prefer it so
+    // every user gets the same tested encoders, whatever else is on PATH.
+    if let Ok(current) = std::env::current_exe() {
+        if let Some(base) = current.parent() {
+            candidates.push(base.join("bin").join(&exe));
+            candidates.push(base.join(&exe));
+        }
+    }
     if let Some(paths) = std::env::var_os("PATH") {
         candidates.extend(
             std::env::split_paths(&paths)
@@ -92,12 +100,6 @@ fn find_binary(name: &str) -> Option<PathBuf> {
     }
     if let Some(base) = std::env::var_os("APPDATA") {
         candidates.push(PathBuf::from(base).join("Vertex/bin").join(&exe));
-    }
-    if let Ok(current) = std::env::current_exe() {
-        if let Some(base) = current.parent() {
-            candidates.push(base.join("bin").join(&exe));
-            candidates.push(base.join(&exe));
-        }
     }
     #[cfg(windows)]
     for base in [
@@ -296,7 +298,7 @@ impl Converter for FfmpegConverter {
             Availability::Ok
         } else {
             Availability::Missing(
-                "Audio & Video cần FFmpeg trong PATH hoặc thư mục bin của Vertex. / Audio and video conversion requires FFmpeg.".to_string(),
+                "Thiếu FFmpeg đi kèm app. Hãy cài lại Convert Trend. / Bundled FFmpeg is missing; reinstall Convert Trend.".to_string(),
             )
         }
     }
@@ -354,6 +356,11 @@ impl Converter for FfmpegConverter {
             .and_then(|p| get_media_duration(&p, &input, cancel))
             .unwrap_or(0.0);
         cancel.check()?;
+        let video_encoder = if uses_codec_choice(target) {
+            Some(pick_video_encoder(&binary, opts.video_codec, cancel)?)
+        } else {
+            None
+        };
         let staged = crate::path_utils::stage_output(output)?;
         let mut cmd = Command::new(binary);
         cmd.args([
@@ -411,7 +418,7 @@ impl Converter for FfmpegConverter {
                 "-sn".into(),
                 "-dn".into(),
             ]);
-            append_video_codec_args(&mut args, target, &opts);
+            append_video_codec_args(&mut args, target, &opts, video_encoder);
         }
         if opts.strip_metadata {
             args.extend([
@@ -618,8 +625,13 @@ fn append_audio_codec_args(args: &mut Vec<String>, target: Format) {
     }
 }
 
-fn append_video_codec_args(args: &mut Vec<String>, target: Format, opts: &Options) {
-    use crate::options::{VideoCodec, VideoPreset};
+fn append_video_codec_args(
+    args: &mut Vec<String>,
+    target: Format,
+    opts: &Options,
+    video_encoder: Option<&'static str>,
+) {
+    use crate::options::VideoCodec;
     let width = opts
         .max_width
         .map(|w| format!("min(iw,{})", w.max(2)))
@@ -687,22 +699,13 @@ fn append_video_codec_args(args: &mut Vec<String>, target: Format, opts: &Option
             "64k".into(),
         ]),
         _ => {
-            let codec = match opts.video_codec {
-                VideoCodec::H264 => "libx264",
-                VideoCodec::H265 => "libx265",
-            };
-            let preset = match opts.video_preset {
-                VideoPreset::Fast => "fast",
-                VideoPreset::Medium => "medium",
-                VideoPreset::Slow => "slow",
-            };
+            let encoder = video_encoder.unwrap_or(match opts.video_codec {
+                VideoCodec::H264 => H264_ENCODERS[0],
+                VideoCodec::H265 => H265_ENCODERS[0],
+            });
+            args.extend(["-c:v".into(), encoder.into()]);
+            args.extend(video_encoder_args(encoder, opts.video_crf, opts.video_preset));
             args.extend([
-                "-c:v".into(),
-                codec.into(),
-                "-preset".into(),
-                preset.into(),
-                "-crf".into(),
-                opts.video_crf.to_string(),
                 "-c:a".into(),
                 "aac".into(),
                 "-b:a".into(),
@@ -715,5 +718,199 @@ fn append_video_codec_args(args: &mut Vec<String>, target: Format, opts: &Option
                 }
             }
         }
+    }
+}
+
+/// Bundled FFmpeg is the LGPL build, which has no libx264/libx265. Order is the
+/// preference; `libx264`/`libx265` only matter when a user's own FFmpeg is used.
+const H264_ENCODERS: &[&str] = &["h264_mf", "libopenh264", "libx264"];
+const H265_ENCODERS: &[&str] = &["hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_mf", "libx265"];
+
+/// Targets whose video encoder follows the H.264/H.265 setting.
+fn uses_codec_choice(target: Format) -> bool {
+    target.category() == Category::Video
+        && !matches!(target, Format::Webm | Format::Avi | Format::ThreeGp | Format::Gif)
+}
+
+/// Rate-control arguments that give each encoder roughly the quality the CRF
+/// slider promises. Media Foundation has no CRF; its 0–100 scale was matched
+/// by SSIM: CRF 23 ≈ quality 68 (2026-12-18, 1080p test clip).
+fn video_encoder_args(
+    encoder: &str,
+    crf: u8,
+    preset: crate::options::VideoPreset,
+) -> Vec<String> {
+    use crate::options::VideoPreset;
+    let crf_s = crf.to_string();
+    match encoder {
+        "h264_mf" | "hevc_mf" => {
+            let quality = (68 - (i32::from(crf) - 23) * 3).clamp(1, 100);
+            let mut args = vec![
+                "-rate_control".into(),
+                "quality".into(),
+                "-quality".into(),
+                quality.to_string(),
+            ];
+            // Windows ships no software HEVC encoder; only a GPU one can work.
+            if encoder == "hevc_mf" {
+                args.extend(["-hw_encoding".into(), "1".into()]);
+            }
+            args
+        }
+        "hevc_nvenc" | "h264_nvenc" => vec![
+            "-rc".into(),
+            "vbr".into(),
+            "-cq".into(),
+            crf_s,
+            "-b:v".into(),
+            "0".into(),
+        ],
+        "hevc_qsv" | "h264_qsv" => vec!["-global_quality".into(), crf_s],
+        "hevc_amf" | "h264_amf" => vec![
+            "-rc".into(),
+            "cqp".into(),
+            "-qp_i".into(),
+            crf_s.clone(),
+            "-qp_p".into(),
+            crf_s,
+        ],
+        "libx264" | "libx265" => {
+            let preset = match preset {
+                VideoPreset::Fast => "fast",
+                VideoPreset::Medium => "medium",
+                VideoPreset::Slow => "slow",
+            };
+            vec!["-preset".into(), preset.into(), "-crf".into(), crf_s]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// FFmpeg lists encoders it was built with, not ones that run on this machine
+/// (no GPU, no Media Foundation codec), so each candidate encodes a short clip
+/// first. The winner is cached per FFmpeg binary.
+fn pick_video_encoder(
+    binary: &Path,
+    codec: crate::options::VideoCodec,
+    cancel: &CancelToken,
+) -> Result<&'static str> {
+    use crate::options::VideoCodec;
+    type Picks = Mutex<Vec<(PathBuf, bool, &'static str)>>;
+    static PICKS: OnceLock<Picks> = OnceLock::new();
+    let hevc = matches!(codec, VideoCodec::H265);
+    let picks = PICKS.get_or_init(|| Mutex::new(Vec::new()));
+    if let Some((_, _, name)) = picks
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .find(|(path, h, _)| path == binary && *h == hevc)
+    {
+        return Ok(name);
+    }
+    let candidates = if hevc { H265_ENCODERS } else { H264_ENCODERS };
+    for &name in candidates {
+        cancel.check()?;
+        if probe_encoder(binary, name, cancel) {
+            picks
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push((binary.to_path_buf(), hevc, name));
+            return Ok(name);
+        }
+    }
+    cancel.check()?;
+    Err(VertexError::EngineMissing(if hevc {
+        "Máy này không có bộ mã hoá H.265 (cần card đồ hoạ hỗ trợ). Hãy chọn H.264 trong Cài đặt. / No working H.265 encoder on this PC; choose H.264 in Settings.".into()
+    } else {
+        "Không tìm thấy bộ mã hoá H.264 chạy được. / No working H.264 encoder found.".into()
+    }))
+}
+
+fn probe_encoder(binary: &Path, encoder: &str, cancel: &CancelToken) -> bool {
+    let mut cmd = Command::new(binary);
+    cmd.args([
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=256x144:rate=30:duration=0.2",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:v",
+        encoder,
+    ])
+    .args(video_encoder_args(
+        encoder,
+        23,
+        crate::options::VideoPreset::Fast,
+    ))
+    .args(["-f", "null", "-"])
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let Ok(child) = cmd.spawn() else {
+        return false;
+    };
+    let mut child = ChildGuard(child);
+    let started = Instant::now();
+    loop {
+        if cancel.is_cancelled() || started.elapsed() > Duration::from_secs(20) {
+            return false;
+        }
+        match child.0.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            Err(_) => return false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod encoder_tests {
+    use super::*;
+    use crate::options::VideoPreset;
+
+    #[test]
+    fn media_foundation_quality_tracks_crf() {
+        let at = |crf| video_encoder_args("h264_mf", crf, VideoPreset::Medium)[3].clone();
+        assert_eq!(at(23), "68");
+        assert_eq!(at(18), "83");
+        assert_eq!(at(35), "32");
+    }
+
+    #[test]
+    fn hevc_media_foundation_requires_hardware() {
+        let args = video_encoder_args("hevc_mf", 23, VideoPreset::Medium);
+        assert!(args.windows(2).any(|w| w == ["-hw_encoding", "1"]));
+    }
+
+    #[test]
+    fn x264_keeps_preset_and_crf() {
+        assert_eq!(
+            video_encoder_args("libx264", 28, VideoPreset::Slow),
+            ["-preset", "slow", "-crf", "28"]
+        );
+    }
+
+    #[test]
+    fn lgpl_encoders_come_first() {
+        assert_eq!(H264_ENCODERS[0], "h264_mf");
+        assert!(!H265_ENCODERS[..4].contains(&"libx265"));
+    }
+
+    #[test]
+    fn codec_choice_skips_fixed_codec_targets() {
+        assert!(uses_codec_choice(Format::Mp4));
+        assert!(!uses_codec_choice(Format::Webm));
+        assert!(!uses_codec_choice(Format::Avi));
+        assert!(!uses_codec_choice(Format::Gif));
     }
 }

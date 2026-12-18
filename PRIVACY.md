@@ -14,7 +14,7 @@ Convert Trend **không thu thập dữ liệu, không có tài khoản, không g
 
 - App chỉ đọc tệp bạn kéo vào vòng tròn.
 - Tệp mới ghi cạnh tệp gốc (hoặc vào thư mục bạn chọn trong Cài đặt). **Tệp gốc không bị sửa, ghi đè hay xoá.**
-- Đổi định dạng diễn ra hoàn toàn trên máy. Với video/âm thanh/tài liệu, app gọi FFmpeg hoặc LibreOffice **đã có sẵn trên máy bạn**. Các tiến trình đó chạy trong một Job object của Windows, nên app chỉ tắt đúng tiến trình nó đã mở ([`external.rs`](crates/core/src/converters/external.rs)).
+- Đổi định dạng diễn ra hoàn toàn trên máy. Với video/âm thanh, app gọi FFmpeg đi kèm bộ cài (thư mục `bin` cạnh app). Với tài liệu Office, app gọi LibreOffice **đã cài trên máy bạn**, với một thư mục cấu hình tạm riêng và không dùng máy in. Các tiến trình đó chạy trong một Job object của Windows, nên app chỉ tắt đúng tiến trình nó đã mở ([`external.rs`](crates/core/src/converters/external.rs)).
 - **Code:** [`crates/core/src/`](crates/core/src/) (bộ chuyển đổi), [`crates/core/src/path_utils.rs`](crates/core/src/path_utils.rs) (chọn tên tệp ra, không ghi đè).
 
 ## Mạng

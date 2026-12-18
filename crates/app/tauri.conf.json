@@ -38,6 +38,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "resources": {
+      "../../engines/ffmpeg/bin/": "bin/"
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper",

@@ -4,7 +4,7 @@
 
 Giữ **Shift** rồi kéo một tệp trong Explorer → vòng tròn định dạng hiện ra → thả tệp vào định dạng muốn đổi. Tệp mới nằm cạnh tệp gốc; tệp gốc không bị sửa.
 
-> Trạng thái: đang phát triển, **chưa có bản cài chính thức**. Bản cài sẽ đăng ở mục [Releases](../../releases).
+> Tải bản cài ở mục [Releases](../../releases). Windows 10/11 64-bit.
 
 ## Vì sao mã nguồn công khai
 
@@ -20,13 +20,15 @@ App này cần quyền theo dõi phím giữ khi kéo (Shift / Ctrl / Alt) và t
 3. Giữ **Shift** và kéo tệp → thả vào định dạng muốn đổi. Kéo nhiều tệp một lúc để đổi hàng loạt. Muốn dùng **Ctrl** hoặc **Alt** thay Shift: Cài đặt → Phím tắt.
 4. Nhả phím hoặc bấm **Esc** để huỷ.
 
-Một số định dạng cần công cụ có sẵn trên máy: video/âm thanh dùng FFmpeg, tài liệu Office dùng LibreOffice. Thiếu công cụ thì app báo, không tự tải gì về.
+- **Video, âm thanh:** dùng FFmpeg (bản LGPL) **gói sẵn trong bộ cài**, không cần cài thêm.
+- **Tài liệu Office (Word, Excel, PowerPoint):** cần [LibreOffice](https://www.libreoffice.org/download/) cài trên máy. Chưa có thì app báo, không tự tải gì về.
 
 ## Tự build
 
 Cần: Windows 10/11, [Rust](https://rustup.rs) (stable, MSVC), Node 24, [pnpm](https://pnpm.io).
 
 ```powershell
+.\scripts\Fetch-FFmpeg.ps1   # tải FFmpeg LGPL cố định, kiểm SHA-256 → engines\ffmpeg\
 cd frontend
 pnpm install --frozen-lockfile
 pnpm test
@@ -39,6 +41,7 @@ cd ..
 
 - Phần lõi dựa trên [Vertex](https://github.com/rainaku/Vertex) của rainaku (Apache-2.0), đã đổi tên, gỡ phần tự cập nhật trỏ về Vertex và chỉnh lại. Chi tiết: [NOTICE](NOTICE).
 - Giấy phép: [Apache-2.0](LICENSE).
+- FFmpeg gói kèm: bản build LGPL của [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), không sửa, nạp dưới dạng DLL riêng; giấy phép và nguồn ghi trong `bin\FFMPEG-LICENSE.txt`, `bin\FFMPEG-README.txt` của thư mục cài. Phiên bản và SHA-256: [`scripts/Fetch-FFmpeg.ps1`](scripts/Fetch-FFmpeg.ps1).
 - Website: [trendiora.com](https://trendiora.com)
 
 ---

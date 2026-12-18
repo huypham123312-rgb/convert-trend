@@ -262,6 +262,11 @@ impl Converter for OfficeConverter {
             .map_err(|_| VertexError::InvalidOptions("Invalid LibreOffice profile path".into()))?;
         let mut command = Command::new(binary);
         command
+            // Even headless, LibreOffice asks the default printer for page
+            // metrics; an unreachable network printer pops "Waiting for printer
+            // connection..." and stalls the conversion. Convert without it.
+            .env("SAL_DISABLE_DEFAULTPRINTER", "1")
+            .env("SAL_DISABLE_PRINTERLIST", "1")
             .arg(format!("-env:UserInstallation={profile_url}"))
             .args(["--headless", "--nologo", "--nodefault", "--norestore"]);
         if matches!(input.format, Format::Csv | Format::Tsv) {
